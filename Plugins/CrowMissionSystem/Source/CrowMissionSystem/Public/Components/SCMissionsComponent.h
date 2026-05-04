@@ -64,6 +64,14 @@ public:
 	bool CancelMission(int32 MissionIndex);
 
 	/**
+	 * Pins a specific mission to be highlighted in the HUD/UI.
+	 * Allows players to focus on a particular mission's progress.
+	 * @param MissionIndex The index of the mission to pin.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="SC|Mission|Core")
+	void ToggleMissionPin(int32 MissionIndex);
+
+	/**
 	 * Updates the progress of an objective based on its tag.
 	 * @param ObjectiveTag The gameplay tag of the objective to update.
 	 * @param Value The amount to add to the objective's progress.

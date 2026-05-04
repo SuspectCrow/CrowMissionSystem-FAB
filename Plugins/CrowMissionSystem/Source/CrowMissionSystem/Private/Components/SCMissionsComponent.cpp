@@ -73,6 +73,17 @@ bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 	return false;
 }
 
+void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
+{
+	if (!GetOwner()->HasAuthority()) return;
+
+	if (IsMissionValid(MissionIndex))
+	{
+		MissionInstances[MissionIndex].bIsPinned = !MissionInstances[MissionIndex].bIsPinned;
+		OnMissionUpdated.Broadcast(MissionIndex);
+	}
+}
+
 void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int32 Value)
 {
 	if (!GetOwner()->HasAuthority()) return;
