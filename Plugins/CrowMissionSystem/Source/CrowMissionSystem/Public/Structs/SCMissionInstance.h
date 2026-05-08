@@ -35,15 +35,15 @@ struct CROWMISSIONSYSTEM_API FSCObjectiveProgress
 	GENERATED_BODY()
 	
 	/** Tag identifying the objective being tracked. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Objective", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Objective", SaveGame)
 	FGameplayTag ObjectiveTag;
 	
 	/** Current progress value (e.g., number of items collected). */
-	UPROPERTY(BlueprintReadWrite, Category="SC|Mission|Objective", SaveGame)
+	UPROPERTY(BlueprintReadWrite, VisibleInstanceOnly, Category="SC|Mission|Objective", SaveGame)
 	int32 CurrentValue = 0;
 	
 	/** Whether this specific objective is finished. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Objective", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Objective", SaveGame)
 	bool bCompleted = false;
 };
 
@@ -59,11 +59,11 @@ public:
 	FSCMissionInstance() : bIsPinned(false) {  };
 	
 	/** Static data for this mission. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Instance", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Instance", SaveGame)
 	TObjectPtr<const USCMissionDefinition> Definition = nullptr;
 
 	/** Current lifecycle status of the mission. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Instance", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Instance", SaveGame)
 	ESCMissionStatus Status = ESCMissionStatus::NotStarted;
 	
 	/** Controller responsible for this mission instance. */
@@ -71,15 +71,15 @@ public:
 	TObjectPtr<AActor> Instigator = nullptr;
 	
 	/** Whether the mission is highlighted or pinned in the HUD. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Instance", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Instance", SaveGame)
 	bool bIsPinned;
 	
 	/** The current objective index for sequential missions. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Instance", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Instance", SaveGame)
 	int32 CurrentSequenceIndex = 0;
 
 	/** Progress tracking for all mission objectives. */
-	UPROPERTY(BlueprintReadOnly, Category="SC|Mission|Instance", SaveGame)
+	UPROPERTY(BlueprintReadOnly, VisibleInstanceOnly, Category="SC|Mission|Instance", SaveGame)
 	TArray<FSCObjectiveProgress> ObjectiveProgresses;
 
 	/** Returns true if this instance has a valid mission definition. */

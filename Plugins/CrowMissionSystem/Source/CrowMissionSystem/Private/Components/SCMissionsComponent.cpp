@@ -1,5 +1,3 @@
-// Copyright (c) 2025 SuspectCrow. All rights reserved.
-
 #include "Components/SCMissionsComponent.h"
 #include "DataAssets/SCMissionDefinition.h"
 #include "DevSettings/SCMissionSystemSettings.h"
@@ -63,13 +61,11 @@ bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 
 	const FSCMissionInstance& Instance = MissionInstances[MissionIndex];
 	
-	// Check if the mission allows cancellation
 	if (Instance.Definition && Instance.Definition->bIsCancellable)
 	{
 		MissionInstances.RemoveAt(MissionIndex);
 		UpdateObjectiveLookup();
 		
-		// Broadcast update with INDEX_NONE to signal a major change in the mission list
 		OnMissionUpdated.Broadcast(INDEX_NONE);
 		return true;
 	}
@@ -79,13 +75,22 @@ bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 
 void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
 {
-	if (!GetOwner()->HasAuthority()) return;
+	if (!GetOwner()->HasAuthority())
+	{
+		Server_ToggleMissionPin(MissionIndex);
+		return;
+	}
 
 	if (IsMissionValid(MissionIndex))
 	{
 		MissionInstances[MissionIndex].bIsPinned = !MissionInstances[MissionIndex].bIsPinned;
 		OnMissionUpdated.Broadcast(MissionIndex);
 	}
+}
+
+void USCMissionsComponent::Server_ToggleMissionPin_Implementation(int32 MissionIndex)
+{
+	ToggleMissionPin(MissionIndex);
 }
 
 void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int32 Value)
@@ -176,7 +181,6 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 			{
 				if (NextQuest)
 				{
-					// Check global settings if we should auto-accept sequential quests
 					const USCMissionSystemSettings* Settings = GetDefault<USCMissionSystemSettings>();
 					if (Settings && Settings->bAutoAcceptSequentialQuests)
 					{
@@ -197,7 +201,7 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 
 bool USCMissionsComponent::HasMission(const USCMissionDefinition* MissionDefinition)
 {
-	if (!MissionDefinition || MissionInstances.IsEmpty()) { return false; };
+	if (!MissionDefinition || MissionInstances.IsEmpty()) return false;
 
 	for (int32 i = 0; i < MissionInstances.Num(); ++i)
 	{
