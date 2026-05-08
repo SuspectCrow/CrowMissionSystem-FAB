@@ -14,7 +14,7 @@
  * Developer settings for the SC Mission System.
  * Configurable via Project Settings -> Game -> Mission System Settings.
  */
-UCLASS(Config=Game, DefaultConfig, meta=(DisplayName="Mission System Settings"))
+UCLASS(Config=Game, DefaultConfig, meta=(DisplayName="Crow Systems"))
 class CROWMISSIONSYSTEM_API USCMissionSystemSettings : public UDeveloperSettings
 {
 	GENERATED_BODY()
@@ -37,4 +37,8 @@ public:
 	/** Default rarity value assigned to new missions. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="SC|Mission|Settings")
 	int32 DefaultMissionRarity;
+	
+	/** In mission assignment, Mission Status is marked as 'Active' by default. */
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="SC|Mission|Settings")
+	bool MarkAsNewMissionActive = true;
 };

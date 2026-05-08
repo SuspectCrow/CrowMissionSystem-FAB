@@ -83,6 +83,13 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Core")
 	bool HasMission(const USCMissionDefinition* MissionDefinition);
 	
+	/** * Finds the index of an active or completed mission instance based on its definition.
+	 * @param MissionDefinition The mission definition to search for.
+	 * @return The index of the mission instance if found, or INDEX_NONE if not found.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Core", meta=(CompactNodeTitle="Find Mission Index"))
+	int32 FindMissionIndexByDefinition(const USCMissionDefinition* MissionDefinition) const;
+	
 	/** Retrieves the runtime instance data for a mission at the specified index. */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Core")
 	FSCMissionInstance GetMissionInstance(const int32& MissionIndex);

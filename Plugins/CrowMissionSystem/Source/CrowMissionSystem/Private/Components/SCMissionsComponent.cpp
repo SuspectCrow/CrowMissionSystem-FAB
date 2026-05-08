@@ -33,7 +33,11 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	
 	FSCMissionInstance& Instance = MissionInstances.AddDefaulted_GetRef();
 	Instance.Definition = NewMission;
-	Instance.Status = ESCMissionStatus::Active;
+
+	if (const USCMissionSystemSettings* Settings = GetDefault<USCMissionSystemSettings>())
+	{
+		Instance.Status = Settings->MarkAsNewMissionActive ? ESCMissionStatus::Active : ESCMissionStatus::NotStarted;
+	}
 	Instance.ObjectiveProgresses.Reserve(NewMission->Objectives.Num());
 	Instance.Instigator = GetOwner();
 	
@@ -204,6 +208,21 @@ bool USCMissionsComponent::HasMission(const USCMissionDefinition* MissionDefinit
 	}
 
 	return false;
+}
+
+int32 USCMissionsComponent::FindMissionIndexByDefinition(const USCMissionDefinition* MissionDefinition) const
+{
+	if (!MissionDefinition || MissionInstances.IsEmpty()) return INDEX_NONE;
+
+	for (int32 i = 0; i < MissionInstances.Num(); ++i)
+	{
+		if (MissionInstances[i].IsValid() && MissionInstances[i].Definition == MissionDefinition)
+		{
+			return i;
+		}
+	}
+
+	return INDEX_NONE;
 }
 
 FSCMissionInstance USCMissionsComponent::GetMissionInstance(const int32& MissionIndex)

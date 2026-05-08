@@ -49,4 +49,13 @@ public:
 	/** Returns the runtime instance data of the mission being managed by this director. */
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Director")
 	FSCMissionInstance GetMissionInstance() const;
+
+	/**
+	 * Retrieves the static mission definition being managed by the director.
+	 * The returned mission definition contains configuration and metadata for the specific mission instance.
+	 * This method does not modify state and can be called in both Blueprint and C++ contexts.
+	 * @return A pointer to the constant USCMissionDefinition representing the mission's static definition.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Director")
+	const USCMissionDefinition* GetMissionDefinition() const { return MissionDefinition.Get(); }
 };
