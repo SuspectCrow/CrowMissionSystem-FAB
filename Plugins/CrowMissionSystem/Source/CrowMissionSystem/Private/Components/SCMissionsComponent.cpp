@@ -1,3 +1,5 @@
+// Copyright (c) 2025 SuspectCrow. All rights reserved.
+
 #include "Components/SCMissionsComponent.h"
 #include "DataAssets/SCMissionDefinition.h"
 #include "DevSettings/SCMissionSystemSettings.h"
