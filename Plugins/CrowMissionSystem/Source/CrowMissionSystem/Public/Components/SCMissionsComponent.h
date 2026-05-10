@@ -13,6 +13,7 @@ struct FSCObjectiveHandle;
 
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMissionStateChanged, int32, MissionIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnObjectiveStateChanged, FGameplayTag, ObjectiveTag, FSCObjectiveHandle, ObjectiveHandle);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMissionInstancesUpdated);
 
 UCLASS(ClassGroup=(Custom), Blueprintable, BlueprintType, meta=(BlueprintSpawnableComponent))
 class CROWMISSIONSYSTEM_API USCMissionsComponent : public UActorComponent
@@ -36,6 +37,9 @@ public:
 	
 	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Objective")
 	FOnObjectiveStateChanged OnObjectiveUpdated;
+	
+	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Core")
+	FOnMissionInstancesUpdated OnMissionInstancesUpdated;
 	
 	/**
 	 * @param NewMission The mission definition to add.

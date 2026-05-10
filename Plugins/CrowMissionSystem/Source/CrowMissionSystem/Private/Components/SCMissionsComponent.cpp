@@ -241,7 +241,7 @@ FSCMissionInstance USCMissionsComponent::GetMissionInstance(const int32& Mission
 void USCMissionsComponent::OnRep_MissionInstances()
 {
 	UpdateObjectiveLookup();
-	OnMissionUpdated.Broadcast(INDEX_NONE);
+	OnMissionInstancesUpdated.Broadcast();
 }
 
 void USCMissionsComponent::UpdateObjectiveLookup()
