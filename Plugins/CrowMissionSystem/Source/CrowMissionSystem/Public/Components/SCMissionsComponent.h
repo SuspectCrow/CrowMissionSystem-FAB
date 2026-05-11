@@ -47,6 +47,9 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="SC|Mission|Core")
 	int32 AddMission(const USCMissionDefinition* NewMission);
+	
+	UFUNCTION(Server, Reliable)
+	void Server_AddMission(const USCMissionDefinition* NewMission);
 
 	/**
 	 * @param MissionIndex The index of the mission to cancel.
@@ -66,6 +69,9 @@ public:
 	 */
 	UFUNCTION(Server, Reliable)
 	void Server_ToggleMissionPin(int32 MissionIndex);
+	
+	UFUNCTION(Client, Reliable)
+	void Client_SetMissionPin(int32 MissionIndex, bool bState);
 
 	/**
 	 * @param ObjectiveTag The gameplay tag of the objective to update.

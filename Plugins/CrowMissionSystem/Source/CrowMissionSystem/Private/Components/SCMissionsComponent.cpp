@@ -27,7 +27,11 @@ void USCMissionsComponent::GetLifetimeReplicatedProps(TArray<class FLifetimeProp
 
 int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 {
-	if (!GetOwner()->HasAuthority()) return INDEX_NONE;
+	if (!GetOwner()->HasAuthority())
+	{
+		Server_AddMission(NewMission);
+		return INDEX_NONE;
+	}
 	
 	if (!NewMission) return INDEX_NONE;
 	
@@ -55,6 +59,11 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	return NewMissionIndex;
 }
 
+void USCMissionsComponent::Server_AddMission_Implementation(const USCMissionDefinition* NewMission)
+{
+	AddMission(NewMission);
+}
+
 bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 {
 	if (!GetOwner()->HasAuthority()) return false;
@@ -69,6 +78,7 @@ bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 		UpdateObjectiveLookup();
 		
 		OnMissionUpdated.Broadcast(INDEX_NONE);
+		OnMissionInstancesUpdated.Broadcast();
 		return true;
 	}
 
@@ -85,14 +95,23 @@ void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
 
 	if (IsMissionValid(MissionIndex))
 	{
-		MissionInstances[MissionIndex].bIsPinned = !MissionInstances[MissionIndex].bIsPinned;
+		bool bNewIsPinnedValue = !MissionInstances[MissionIndex].bIsPinned;
+		MissionInstances[MissionIndex].bIsPinned = bNewIsPinnedValue;
+		Client_SetMissionPin(MissionIndex, bNewIsPinnedValue);
 		OnMissionUpdated.Broadcast(MissionIndex);
+		OnMissionInstancesUpdated.Broadcast();
 	}
 }
 
 void USCMissionsComponent::Server_ToggleMissionPin_Implementation(int32 MissionIndex)
 {
 	ToggleMissionPin(MissionIndex);
+}
+
+void USCMissionsComponent::Client_SetMissionPin_Implementation(int32 MissionIndex, bool bState)
+{
+	MissionInstances[MissionIndex].bIsPinned = bState;
+	OnRep_MissionInstances();
 }
 
 void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int32 Value)
