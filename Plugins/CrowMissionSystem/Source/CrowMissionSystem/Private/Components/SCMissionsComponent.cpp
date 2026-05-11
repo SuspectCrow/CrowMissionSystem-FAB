@@ -55,7 +55,6 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	
 	UpdateObjectiveLookup();
 	
-	Client_NotifyMissionAdded(NewMissionIndex);
 	OnMissionAdded.Broadcast(NewMissionIndex);
 	return NewMissionIndex;
 }
@@ -76,8 +75,7 @@ bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 	{
 		Instance.Status = ESCMissionStatus::Cancelled;
 		UpdateObjectiveLookup();
-        
-		Client_NotifyMissionCancelled(MissionIndex);
+		
 		OnMissionCancelled.Broadcast(MissionIndex);
 		OnMissionInstancesUpdated.Broadcast();
 		return true;
@@ -98,8 +96,7 @@ void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
 	{
 		bool bNewIsPinnedValue = !MissionInstances[MissionIndex].bIsPinned;
 		MissionInstances[MissionIndex].bIsPinned = bNewIsPinnedValue;
-		// Client_SetMissionPin(MissionIndex, bNewIsPinnedValue);
-		Client_NotifyMissionUpdated(MissionIndex);
+		
 		OnMissionUpdated.Broadcast(MissionIndex);
 		OnMissionInstancesUpdated.Broadcast();
 	}
@@ -157,7 +154,6 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 		Objective.CurrentValue += Value;
 		UpdatedMissions.Add(MissionIndex);
 		
-		Client_NotifyObjectiveUpdated(ObjectiveTag, FSCObjectiveHandle(MissionIndex, ObjectiveIndex));
 		OnObjectiveUpdated.Broadcast(ObjectiveTag, FSCObjectiveHandle(MissionIndex, ObjectiveIndex));
 		
 		if (Objective.CurrentValue >= ObjectiveDef.RequiredValue && !Objective.bCompleted)
@@ -177,7 +173,6 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 	
 	for (int32 UpdatedMissionIndex : UpdatedMissions)
 	{
-		Client_NotifyMissionUpdated(UpdatedMissionIndex);
 		OnMissionUpdated.Broadcast(UpdatedMissionIndex);
 
 		FSCMissionInstance& MissionInstance = MissionInstances[UpdatedMissionIndex];
@@ -206,7 +201,6 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 				}
 			}
 			
-			Client_NotifyMissionCompleted(UpdatedMissionIndex);
 			OnMissionCompleted.Broadcast(UpdatedMissionIndex);
 		}
 	}
@@ -257,6 +251,56 @@ FSCMissionInstance USCMissionsComponent::GetMissionInstance(const int32& Mission
 void USCMissionsComponent::OnRep_MissionInstances()
 {
 	UpdateObjectiveLookup();
+
+	const int32 OldNum = MissionInstances_Previous.Num();
+	const int32 NewNum = MissionInstances.Num();
+	
+	for (int32 i = OldNum; i < NewNum; ++i)
+	{
+		OnMissionAdded.Broadcast(i);
+	}
+	
+	const int32 SharedNum = FMath::Min(OldNum, NewNum);
+	for (int32 i = 0; i < SharedNum; ++i)
+	{
+		const FSCMissionInstance& Old = MissionInstances_Previous[i];
+		const FSCMissionInstance& New = MissionInstances[i];
+		
+		if (Old.Status != New.Status)
+		{
+			if (New.Status == ESCMissionStatus::Completed)
+			{
+				OnMissionCompleted.Broadcast(i);
+			}
+			else if (New.Status == ESCMissionStatus::Cancelled)
+			{
+				OnMissionCancelled.Broadcast(i);
+			}
+			else
+			{
+				OnMissionUpdated.Broadcast(i);
+			}
+		}
+		else if (Old.bIsPinned != New.bIsPinned || Old.CurrentSequenceIndex != New.CurrentSequenceIndex)
+		{
+			OnMissionUpdated.Broadcast(i);
+		}
+		
+		const int32 ObjNum = FMath::Min(Old.ObjectiveProgresses.Num(), New.ObjectiveProgresses.Num());
+		for (int32 j = 0; j < ObjNum; ++j)
+		{
+			const FSCObjectiveProgress& OldObj = Old.ObjectiveProgresses[j];
+			const FSCObjectiveProgress& NewObj = New.ObjectiveProgresses[j];
+
+			if (OldObj.CurrentValue != NewObj.CurrentValue || OldObj.bCompleted != NewObj.bCompleted)
+			{
+				OnObjectiveUpdated.Broadcast(NewObj.ObjectiveTag, FSCObjectiveHandle(i, j));
+			}
+		}
+	}
+	
+	MissionInstances_Previous = MissionInstances;
+	
 	OnMissionInstancesUpdated.Broadcast();
 }
 
@@ -286,31 +330,6 @@ void USCMissionsComponent::UpdateObjectiveLookup()
 			ActiveObjectiveLookup.FindOrAdd(Tag).Add(TPair<int32, int32>(M_Idx, O_Idx));
 		}
 	}
-}
-
-void USCMissionsComponent::Client_NotifyMissionAdded_Implementation(int32 MissionIndex)
-{
-	OnMissionAdded.Broadcast(MissionIndex);
-}
-
-void USCMissionsComponent::Client_NotifyMissionUpdated_Implementation(int32 MissionIndex)
-{
-	OnMissionUpdated.Broadcast(MissionIndex);
-}
-
-void USCMissionsComponent::Client_NotifyMissionCompleted_Implementation(int32 MissionIndex)
-{
-	OnMissionCompleted.Broadcast(MissionIndex);
-}
-
-void USCMissionsComponent::Client_NotifyMissionCancelled_Implementation(int32 MissionIndex)
-{
-	OnMissionCancelled.Broadcast(MissionIndex);
-}
-
-void USCMissionsComponent::Client_NotifyObjectiveUpdated_Implementation(FGameplayTag ObjectiveTag, FSCObjectiveHandle Handle)
-{
-	OnObjectiveUpdated.Broadcast(ObjectiveTag, Handle);
 }
 
 bool USCMissionsComponent::IsMissionValid(int32 MissionIndex) const

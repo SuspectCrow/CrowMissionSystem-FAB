@@ -149,24 +149,9 @@ protected:
 	void OnRep_MissionInstances();
 	
 private:
-
+	TArray<FSCMissionInstance> MissionInstances_Previous;
+	
 	TMap<FGameplayTag, TArray<TPair<int32, int32>>> ActiveObjectiveLookup;
 	
 	void UpdateObjectiveLookup();
-	
-	UFUNCTION(Client, Reliable)
-	void Client_NotifyMissionAdded(int32 MissionIndex);
-	
-	UFUNCTION(Client, Reliable)
-	void Client_NotifyMissionUpdated(int32 MissionIndex);
-
-	UFUNCTION(Client, Reliable)
-	void Client_NotifyMissionCompleted(int32 MissionIndex);
-	
-	UFUNCTION(Client, Reliable)
-	void Client_NotifyMissionCancelled(int32 MissionIndex);
-
-	UFUNCTION(Client, Reliable)
-	void Client_NotifyObjectiveUpdated(FGameplayTag ObjectiveTag, FSCObjectiveHandle Handle);
-	
 };
