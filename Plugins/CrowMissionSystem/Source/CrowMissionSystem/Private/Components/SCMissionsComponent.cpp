@@ -55,6 +55,7 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	
 	UpdateObjectiveLookup();
 	
+	Client_NotifyMissionAdded(NewMissionIndex);
 	OnMissionAdded.Broadcast(NewMissionIndex);
 	return NewMissionIndex;
 }
@@ -67,17 +68,17 @@ void USCMissionsComponent::Server_AddMission_Implementation(const USCMissionDefi
 bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 {
 	if (!GetOwner()->HasAuthority()) return false;
-	
 	if (!IsMissionValid(MissionIndex)) return false;
 
-	const FSCMissionInstance& Instance = MissionInstances[MissionIndex];
-	
+	FSCMissionInstance& Instance = MissionInstances[MissionIndex];
+    
 	if (Instance.Definition && Instance.Definition->bIsCancellable)
 	{
-		MissionInstances.RemoveAt(MissionIndex);
+		Instance.Status = ESCMissionStatus::Cancelled;
 		UpdateObjectiveLookup();
-		
-		OnMissionUpdated.Broadcast(INDEX_NONE);
+        
+		Client_NotifyMissionCancelled(MissionIndex);
+		OnMissionCancelled.Broadcast(MissionIndex);
 		OnMissionInstancesUpdated.Broadcast();
 		return true;
 	}
@@ -97,7 +98,8 @@ void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
 	{
 		bool bNewIsPinnedValue = !MissionInstances[MissionIndex].bIsPinned;
 		MissionInstances[MissionIndex].bIsPinned = bNewIsPinnedValue;
-		Client_SetMissionPin(MissionIndex, bNewIsPinnedValue);
+		// Client_SetMissionPin(MissionIndex, bNewIsPinnedValue);
+		Client_NotifyMissionUpdated(MissionIndex);
 		OnMissionUpdated.Broadcast(MissionIndex);
 		OnMissionInstancesUpdated.Broadcast();
 	}
@@ -106,12 +108,6 @@ void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
 void USCMissionsComponent::Server_ToggleMissionPin_Implementation(int32 MissionIndex)
 {
 	ToggleMissionPin(MissionIndex);
-}
-
-void USCMissionsComponent::Client_SetMissionPin_Implementation(int32 MissionIndex, bool bState)
-{
-	MissionInstances[MissionIndex].bIsPinned = bState;
-	OnRep_MissionInstances();
 }
 
 void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int32 Value)
@@ -135,7 +131,10 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 		if (!MissionInstances.IsValidIndex(MissionIndex)) continue;
 
 		FSCMissionInstance& MissionInstance = MissionInstances[MissionIndex];
-		if (!MissionInstance.Definition || MissionInstance.Status == ESCMissionStatus::Completed) continue;
+		if (!MissionInstance.Definition || 
+			MissionInstance.Status == ESCMissionStatus::Completed ||
+			MissionInstance.Status == ESCMissionStatus::Cancelled ||
+			MissionInstance.Status == ESCMissionStatus::NotStarted) continue;
 
 		if (!MissionInstance.ObjectiveProgresses.IsValidIndex(ObjectiveIndex) || !MissionInstance.Definition->Objectives.IsValidIndex(ObjectiveIndex))
 		{
@@ -144,13 +143,8 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 		
 		FSCObjectiveProgress& Objective = MissionInstance.ObjectiveProgresses[ObjectiveIndex]; 
 		
-		if (MissionInstance.Definition->bIsSequential && ObjectiveIndex > 0)
-		{
-			if (!MissionInstance.ObjectiveProgresses[ObjectiveIndex - 1].bCompleted)
-			{
-				continue;
-			}
-		}
+		if (MissionInstance.Definition->bIsSequential && ObjectiveIndex != MissionInstance.CurrentSequenceIndex)
+			continue;
 		
 		const FSCObjectiveDefinition& ObjectiveDef = MissionInstance.Definition->Objectives[ObjectiveIndex];
 
@@ -163,6 +157,7 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 		Objective.CurrentValue += Value;
 		UpdatedMissions.Add(MissionIndex);
 		
+		Client_NotifyObjectiveUpdated(ObjectiveTag, FSCObjectiveHandle(MissionIndex, ObjectiveIndex));
 		OnObjectiveUpdated.Broadcast(ObjectiveTag, FSCObjectiveHandle(MissionIndex, ObjectiveIndex));
 		
 		if (Objective.CurrentValue >= ObjectiveDef.RequiredValue && !Objective.bCompleted)
@@ -182,6 +177,7 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 	
 	for (int32 UpdatedMissionIndex : UpdatedMissions)
 	{
+		Client_NotifyMissionUpdated(UpdatedMissionIndex);
 		OnMissionUpdated.Broadcast(UpdatedMissionIndex);
 
 		FSCMissionInstance& MissionInstance = MissionInstances[UpdatedMissionIndex];
@@ -210,6 +206,7 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 				}
 			}
 			
+			Client_NotifyMissionCompleted(UpdatedMissionIndex);
 			OnMissionCompleted.Broadcast(UpdatedMissionIndex);
 		}
 	}
@@ -271,7 +268,10 @@ void USCMissionsComponent::UpdateObjectiveLookup()
 	{
 		const FSCMissionInstance& Instance = MissionInstances[M_Idx];
 		
-		if (Instance.Status == ESCMissionStatus::Completed || !Instance.Definition) continue;
+		if (Instance.Status == ESCMissionStatus::Completed || 
+			Instance.Status == ESCMissionStatus::Cancelled ||
+			Instance.Status == ESCMissionStatus::NotStarted || 
+			!Instance.Definition) continue;
 
 		for (int32 O_Idx = 0; O_Idx < Instance.ObjectiveProgresses.Num(); ++O_Idx)
 		{
@@ -286,6 +286,31 @@ void USCMissionsComponent::UpdateObjectiveLookup()
 			ActiveObjectiveLookup.FindOrAdd(Tag).Add(TPair<int32, int32>(M_Idx, O_Idx));
 		}
 	}
+}
+
+void USCMissionsComponent::Client_NotifyMissionAdded_Implementation(int32 MissionIndex)
+{
+	OnMissionAdded.Broadcast(MissionIndex);
+}
+
+void USCMissionsComponent::Client_NotifyMissionUpdated_Implementation(int32 MissionIndex)
+{
+	OnMissionUpdated.Broadcast(MissionIndex);
+}
+
+void USCMissionsComponent::Client_NotifyMissionCompleted_Implementation(int32 MissionIndex)
+{
+	OnMissionCompleted.Broadcast(MissionIndex);
+}
+
+void USCMissionsComponent::Client_NotifyMissionCancelled_Implementation(int32 MissionIndex)
+{
+	OnMissionCancelled.Broadcast(MissionIndex);
+}
+
+void USCMissionsComponent::Client_NotifyObjectiveUpdated_Implementation(FGameplayTag ObjectiveTag, FSCObjectiveHandle Handle)
+{
+	OnObjectiveUpdated.Broadcast(ObjectiveTag, Handle);
 }
 
 bool USCMissionsComponent::IsMissionValid(int32 MissionIndex) const
@@ -368,4 +393,5 @@ void USCMissionsComponent::LoadMissionSaveData(const TArray<FSCMissionInstance>&
 	UpdateObjectiveLookup();
 	
 	OnMissionUpdated.Broadcast(INDEX_NONE);
+	OnMissionInstancesUpdated.Broadcast();
 }

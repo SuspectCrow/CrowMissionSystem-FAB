@@ -35,6 +35,9 @@ public:
 	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Core")
 	FOnMissionStateChanged OnMissionCompleted;
 	
+	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Core")
+	FOnMissionStateChanged OnMissionCancelled;
+	
 	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Objective")
 	FOnObjectiveStateChanged OnObjectiveUpdated;
 	
@@ -69,10 +72,6 @@ public:
 	 */
 	UFUNCTION(Server, Reliable)
 	void Server_ToggleMissionPin(int32 MissionIndex);
-	
-	UFUNCTION(Client, Reliable)
-	void Client_SetMissionPin(int32 MissionIndex, bool bState);
-
 	/**
 	 * @param ObjectiveTag The gameplay tag of the objective to update.
 	 * @param Value The amount to add to the objective's progress.
@@ -154,4 +153,20 @@ private:
 	TMap<FGameplayTag, TArray<TPair<int32, int32>>> ActiveObjectiveLookup;
 	
 	void UpdateObjectiveLookup();
+	
+	UFUNCTION(Client, Reliable)
+	void Client_NotifyMissionAdded(int32 MissionIndex);
+	
+	UFUNCTION(Client, Reliable)
+	void Client_NotifyMissionUpdated(int32 MissionIndex);
+
+	UFUNCTION(Client, Reliable)
+	void Client_NotifyMissionCompleted(int32 MissionIndex);
+	
+	UFUNCTION(Client, Reliable)
+	void Client_NotifyMissionCancelled(int32 MissionIndex);
+
+	UFUNCTION(Client, Reliable)
+	void Client_NotifyObjectiveUpdated(FGameplayTag ObjectiveTag, FSCObjectiveHandle Handle);
+	
 };

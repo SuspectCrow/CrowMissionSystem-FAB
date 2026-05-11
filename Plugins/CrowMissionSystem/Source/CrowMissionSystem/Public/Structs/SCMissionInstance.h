@@ -23,7 +23,8 @@ enum class ESCMissionStatus : uint8
 	/** Mission has been successfully finished. */
 	Completed,
 	/** Mission was failed due to certain conditions. */
-	Failed
+	Failed,
+	Cancelled
 };
 
 /**
