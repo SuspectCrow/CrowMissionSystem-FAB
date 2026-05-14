@@ -38,6 +38,9 @@ public:
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="SC|Mission|Objective")
 	int32 RequiredValue = 1;
 	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="SC|Mission|Objective")
+	FGameplayTagContainer RelevantLocations;
+	
 	/** If true, this objective never formally completes and stays active until the mission ends. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="SC|Mission|Objective")
 	bool bIsInfinite;
@@ -88,6 +91,9 @@ public:
 	/** The minimum level recommended for the player to attempt this mission. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="SC|Mission|Core")
 	int32 MinRecommendedLevel;
+	
+	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="SC|Mission|Core")
+	bool bPinnedByDefault;
 	
 	/** If true, objectives in this mission must be completed in the order they are listed. */
 	UPROPERTY(EditDefaultsOnly, BlueprintReadOnly, Category="SC|Mission|Core")

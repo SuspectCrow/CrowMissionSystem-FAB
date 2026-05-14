@@ -49,6 +49,8 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	}
 	Instance.ObjectiveProgresses.Reserve(NewMission->Objectives.Num());
 	Instance.Instigator = GetOwner();
+
+	Instance.bIsPinned = NewMission->bPinnedByDefault;
 	
 	for (const FSCObjectiveDefinition& Objective : NewMission->Objectives)
 	{
@@ -485,3 +487,6 @@ void USCMissionsComponent::StartMissionDirector(int32 MissionIndex, const USCMis
 		FoundDirector->InitializeDirector(this, MissionIndex);
 	}
 }
+
+
+// Çırpındıkça dibe batan düşün tam ortasında
