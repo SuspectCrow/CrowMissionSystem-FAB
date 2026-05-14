@@ -487,6 +487,3 @@ void USCMissionsComponent::StartMissionDirector(int32 MissionIndex, const USCMis
 		FoundDirector->InitializeDirector(this, MissionIndex);
 	}
 }
-
-
-// Çırpındıkça dibe batan düşün tam ortasında
