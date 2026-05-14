@@ -20,7 +20,7 @@ class ASCMissionAssignableActor;
 /**
  * Defines a single objective within a mission.
  */
-USTRUCT(BlueprintType, DisplayName="Mission Objective")
+USTRUCT(BlueprintType, DisplayName="SC Objective De")
 struct CROWMISSIONSYSTEM_API FSCObjectiveDefinition
 {
 	GENERATED_BODY()

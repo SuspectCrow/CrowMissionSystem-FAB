@@ -55,6 +55,12 @@ public:
 	void Server_AddMission(const USCMissionDefinition* NewMission);
 
 	/**
+	 * @param MissionIndex 
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "SC|Mission")
+	void ActivateMission(int32 MissionIndex);
+	
+	/**
 	 * @param MissionIndex The index of the mission to cancel.
 	 * @return True if the mission was successfully cancelled, false otherwise.
 	 */
@@ -139,6 +145,14 @@ public:
 	 */
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="SC|Mission|Save")
 	void LoadMissionSaveData(const TArray<FSCMissionInstance>& SavedData);
+	
+	
+	/**
+	 * @param MissionIndex 
+	 * @param MissionDef 
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category = "SC|Mission|Internal")
+	void StartMissionDirector(int32 MissionIndex, const USCMissionDefinition* MissionDef);
 	
 protected:
 

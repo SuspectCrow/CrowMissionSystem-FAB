@@ -10,4 +10,6 @@ USCMissionSystemSettings::USCMissionSystemSettings()
 	bAllowMissionCancellation = true;
 	bAutoAcceptSequentialQuests = true;
 	DefaultMissionRarity = 10;
+	MarkAsNewMissionActive = true;
+	StartDirectorWhenMissionAdded = true;
 }

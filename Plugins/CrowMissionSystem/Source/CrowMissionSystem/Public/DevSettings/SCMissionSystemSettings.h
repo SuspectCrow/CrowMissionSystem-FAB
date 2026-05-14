@@ -40,5 +40,8 @@ public:
 	
 	/** In mission assignment, Mission Status is marked as 'Active' by default. */
 	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="SC|Mission|Settings")
-	bool MarkAsNewMissionActive = true;
+	bool MarkAsNewMissionActive;
+	
+	UPROPERTY(Config, EditAnywhere, BlueprintReadOnly, Category="SC|Mission|Settings")
+	bool StartDirectorWhenMissionAdded;
 };

@@ -1,40 +1,62 @@
-//  Copyright (c) 2025 SuspectCrow. All rights reserved.
-
+// Copyright (c) 2025 SuspectCrow. All rights reserved.
 
 #include "Actors/SCMissionDirector.h"
-
 #include "Components/SCMissionsComponent.h"
-
 
 ASCMissionDirector::ASCMissionDirector()
 {
 	PrimaryActorTick.bCanEverTick = true;
 }
 
-void ASCMissionDirector::InitializeDirector(const int32& InMissionIndex)
+void ASCMissionDirector::BeginPlay()
 {
+	Super::BeginPlay();
+}
+
+void ASCMissionDirector::InitializeDirector(USCMissionsComponent* InMissionsComponent, int32 InMissionIndex)
+{
+	if (!InMissionsComponent)
+	{
+		return;
+	}
+
+	OwningMissionComponent = InMissionsComponent;
 	MissionIndex = InMissionIndex;
+
 	if (GetMissionInstance().IsValid())
 	{
 		MissionDefinition = GetMissionInstance().Definition;
 	}
-	OnDirectorInitialized();
-}
-
-void ASCMissionDirector::BeginPlay()
-{
-	Super::BeginPlay();
 	
+	OnDirectorInitialized();
 }
 
 FSCMissionInstance ASCMissionDirector::GetMissionInstance() const
 {
-	if (const AActor* DirectorOwner = GetOwner())
+	if (OwningMissionComponent)
 	{
-		if (USCMissionsComponent* Component = DirectorOwner->FindComponentByClass<USCMissionsComponent>())
+		return OwningMissionComponent->GetMissionInstance(MissionIndex);
+	}
+	
+	return FSCMissionInstance();
+}
+
+void ASCMissionDirector::RegisterActorForCleanup(AActor* ActorToTrack)
+{
+	if (ActorToTrack && !ActorToTrack->IsPendingKillPending())
+	{
+		TrackedActors.AddUnique(ActorToTrack);
+	}
+}
+
+void ASCMissionDirector::CleanupTrackedActors()
+{
+	for (AActor* Actor : TrackedActors)
+	{
+		if (Actor && !Actor->IsPendingKillPending())
 		{
-			return Component->GetMissionInstance(MissionIndex);
+			Actor->Destroy();
 		}
 	}
-	return FSCMissionInstance();
+	TrackedActors.Empty();
 }

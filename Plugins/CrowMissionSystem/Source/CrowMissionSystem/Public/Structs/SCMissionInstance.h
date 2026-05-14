@@ -30,7 +30,7 @@ enum class ESCMissionStatus : uint8
 /**
  * Represents the runtime progress of a specific mission objective.
  */
-USTRUCT(BlueprintType)
+USTRUCT(BlueprintType, DisplayName="SC Objective Progress")
 struct CROWMISSIONSYSTEM_API FSCObjectiveProgress
 {
 	GENERATED_BODY()

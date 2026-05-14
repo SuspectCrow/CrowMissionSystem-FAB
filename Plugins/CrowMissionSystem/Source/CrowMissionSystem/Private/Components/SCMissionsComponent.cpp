@@ -1,6 +1,9 @@
 // Copyright (c) 2025 SuspectCrow. All rights reserved.
 
 #include "Components/SCMissionsComponent.h"
+
+#include "EngineUtils.h"
+#include "Actors/SCMissionDirector.h"
 #include "DataAssets/SCMissionDefinition.h"
 #include "DevSettings/SCMissionSystemSettings.h"
 #include "Net/UnrealNetwork.h"
@@ -38,7 +41,9 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	FSCMissionInstance& Instance = MissionInstances.AddDefaulted_GetRef();
 	Instance.Definition = NewMission;
 
-	if (const USCMissionSystemSettings* Settings = GetDefault<USCMissionSystemSettings>())
+	const USCMissionSystemSettings* Settings = GetDefault<USCMissionSystemSettings>();
+	
+	if (Settings)
 	{
 		Instance.Status = Settings->MarkAsNewMissionActive ? ESCMissionStatus::Active : ESCMissionStatus::NotStarted;
 	}
@@ -56,12 +61,42 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	UpdateObjectiveLookup();
 	
 	OnMissionAdded.Broadcast(NewMissionIndex);
+	
+	if (Settings && Settings->StartDirectorWhenMissionAdded)
+	{
+		StartMissionDirector(NewMissionIndex, NewMission);
+	}
+	
 	return NewMissionIndex;
 }
 
 void USCMissionsComponent::Server_AddMission_Implementation(const USCMissionDefinition* NewMission)
 {
 	AddMission(NewMission);
+}
+
+void USCMissionsComponent::ActivateMission(int32 MissionIndex)
+{
+	if (!GetOwner()->HasAuthority())
+	{
+		return;
+	}
+
+	if (!MissionInstances.IsValidIndex(MissionIndex))
+	{
+		return;
+	}
+
+	FSCMissionInstance& MissionToActivate = MissionInstances[MissionIndex];
+
+	if (MissionToActivate.Status != ESCMissionStatus::NotStarted)
+	{
+		return;
+	}
+
+	MissionToActivate.Status = ESCMissionStatus::Active;
+
+	StartMissionDirector(MissionIndex, MissionToActivate.Definition);
 }
 
 bool USCMissionsComponent::CancelMission(int32 MissionIndex)
@@ -413,4 +448,40 @@ void USCMissionsComponent::LoadMissionSaveData(const TArray<FSCMissionInstance>&
 	
 	OnMissionUpdated.Broadcast(INDEX_NONE);
 	OnMissionInstancesUpdated.Broadcast();
+}
+
+void USCMissionsComponent::StartMissionDirector(int32 MissionIndex, const USCMissionDefinition* MissionDef)
+{
+	if (!GetOwner()->HasAuthority() || !MissionDef)
+	{
+		return;
+	}
+	
+	if (!MissionDef->MissionDirectorClass) return;
+
+	ASCMissionDirector* FoundDirector = nullptr;
+	
+	for (TActorIterator<ASCMissionDirector> It(GetWorld()); It; ++It)
+	{
+		ASCMissionDirector* ExistingDirector = *It;
+		if (ExistingDirector->IsA(MissionDef->MissionDirectorClass)) 
+		{
+			FoundDirector = ExistingDirector;
+			break;
+		}
+	}
+	
+	if (!FoundDirector)
+	{
+		FActorSpawnParameters SpawnParams;
+		SpawnParams.SpawnCollisionHandlingOverride = ESpawnActorCollisionHandlingMethod::AlwaysSpawn;
+		SpawnParams.Owner = GetOwner();
+
+		FoundDirector = GetWorld()->SpawnActor<ASCMissionDirector>(MissionDef->MissionDirectorClass, FVector::ZeroVector, FRotator::ZeroRotator, SpawnParams);
+	}
+	
+	if (FoundDirector)
+	{
+		FoundDirector->InitializeDirector(this, MissionIndex);
+	}
 }
