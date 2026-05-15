@@ -40,13 +40,15 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	
 	FSCMissionInstance& Instance = MissionInstances.AddDefaulted_GetRef();
 	Instance.Definition = NewMission;
+	Instance.Status = ESCMissionStatus::NotStarted;
 
 	const USCMissionSystemSettings* Settings = GetDefault<USCMissionSystemSettings>();
 	
-	if (Settings)
+	if (Settings && Settings->MarkAsNewMissionActive)
 	{
-		Instance.Status = Settings->MarkAsNewMissionActive ? ESCMissionStatus::Active : ESCMissionStatus::NotStarted;
+		Instance.Status = ESCMissionStatus::Active;
 	}
+	
 	Instance.ObjectiveProgresses.Reserve(NewMission->Objectives.Num());
 	Instance.Instigator = GetOwner();
 
@@ -63,6 +65,7 @@ int32 USCMissionsComponent::AddMission(const USCMissionDefinition* NewMission)
 	UpdateObjectiveLookup();
 	
 	OnMissionAdded.Broadcast(NewMissionIndex);
+	BroadcastActiveLocations();
 	
 	if (Settings && Settings->StartDirectorWhenMissionAdded)
 	{
@@ -97,6 +100,12 @@ void USCMissionsComponent::ActivateMission(int32 MissionIndex)
 	}
 
 	MissionToActivate.Status = ESCMissionStatus::Active;
+	
+	
+	OnMissionUpdated.Broadcast(MissionIndex);
+	OnMissionInstancesUpdated.Broadcast();
+	
+	BroadcastActiveLocations();
 
 	StartMissionDirector(MissionIndex, MissionToActivate.Definition);
 }
@@ -113,8 +122,12 @@ bool USCMissionsComponent::CancelMission(int32 MissionIndex)
 		Instance.Status = ESCMissionStatus::Cancelled;
 		UpdateObjectiveLookup();
 		
+		
 		OnMissionCancelled.Broadcast(MissionIndex);
 		OnMissionInstancesUpdated.Broadcast();
+		
+		BroadcastActiveLocations();
+		
 		return true;
 	}
 
@@ -136,6 +149,8 @@ void USCMissionsComponent::ToggleMissionPin(int32 MissionIndex)
 		
 		OnMissionUpdated.Broadcast(MissionIndex);
 		OnMissionInstancesUpdated.Broadcast();
+		
+		BroadcastActiveLocations();
 	}
 }
 
@@ -193,6 +208,8 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 		
 		OnObjectiveUpdated.Broadcast(ObjectiveTag, FSCObjectiveHandle(MissionIndex, ObjectiveIndex));
 		
+		BroadcastActiveLocations();
+		
 		if (Objective.CurrentValue >= ObjectiveDef.RequiredValue && !Objective.bCompleted)
 		{
 			Objective.bCompleted = true;
@@ -210,7 +227,10 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 	
 	for (int32 UpdatedMissionIndex : UpdatedMissions)
 	{
+		
 		OnMissionUpdated.Broadcast(UpdatedMissionIndex);
+		
+		BroadcastActiveLocations();
 
 		FSCMissionInstance& MissionInstance = MissionInstances[UpdatedMissionIndex];
 		if (MissionInstance.AllObjectivesCompleted())
@@ -233,12 +253,21 @@ void USCMissionsComponent::ReportObjectiveUpdate(FGameplayTag ObjectiveTag, int3
 					const USCMissionSystemSettings* Settings = GetDefault<USCMissionSystemSettings>();
 					if (Settings && Settings->bAutoAcceptSequentialQuests)
 					{
-						AddMission(NextQuest);
+						 int32 NewIndex = AddMission(NextQuest);
+						if (MissionInstances.IsValidIndex(NewIndex))
+						{
+							MissionInstances[NewIndex].Status = ESCMissionStatus::Active;
+							
+							OnMissionUpdated.Broadcast(NewIndex);
+							
+							BroadcastActiveLocations();
+						}
 					}
 				}
 			}
-			
 			OnMissionCompleted.Broadcast(UpdatedMissionIndex);
+			
+			BroadcastActiveLocations();
 		}
 	}
 	
@@ -283,6 +312,21 @@ FSCMissionInstance USCMissionsComponent::GetMissionInstance(const int32& Mission
 	FSCMissionInstance MissionInstance = FSCMissionInstance();
 	if (MissionIndex == INDEX_NONE || MissionInstances.IsEmpty() || !MissionInstances.IsValidIndex(MissionIndex)) return MissionInstance;
 	return MissionInstances[MissionIndex];
+}
+
+TArray<FSCMissionInstance> USCMissionsComponent::GetActiveMissions() const
+{
+	TArray<FSCMissionInstance> ActiveMissions;
+
+	for (const FSCMissionInstance& MissionInstance : MissionInstances)
+	{
+		if (MissionInstance.IsValid() && MissionInstance.Status == ESCMissionStatus::Active)
+		{
+			ActiveMissions.Add(MissionInstance);
+		}
+	}
+
+	return ActiveMissions;
 }
 
 void USCMissionsComponent::OnRep_MissionInstances()
@@ -337,6 +381,7 @@ void USCMissionsComponent::OnRep_MissionInstances()
 	}
 	
 	MissionInstances_Previous = MissionInstances;
+	BroadcastActiveLocations();
 	
 	OnMissionInstancesUpdated.Broadcast();
 }
@@ -450,6 +495,49 @@ void USCMissionsComponent::LoadMissionSaveData(const TArray<FSCMissionInstance>&
 	
 	OnMissionUpdated.Broadcast(INDEX_NONE);
 	OnMissionInstancesUpdated.Broadcast();
+}
+
+bool USCMissionsComponent::IsMissionStatusEqual(int32 MissionIndex, ESCMissionStatus StatusToCheck) const
+{
+	if (!IsMissionValid(MissionIndex)) 
+	{
+		return false;
+	}
+	
+	return MissionInstances[MissionIndex].Status == StatusToCheck;
+}
+
+void USCMissionsComponent::BroadcastActiveLocations()
+{
+	FGameplayTagContainer AllActiveLocations;
+
+	for (const FSCMissionInstance& Mission : MissionInstances)
+	{
+		if (Mission.Status == ESCMissionStatus::Active && Mission.Definition)
+		{
+			for (int32 i = 0; i < Mission.Definition->Objectives.Num(); ++i)
+			{
+				if (!Mission.ObjectiveProgresses.IsValidIndex(i)) continue;
+
+				const FSCObjectiveProgress& Progress = Mission.ObjectiveProgresses[i];
+				const FSCObjectiveDefinition& ObjDef = Mission.Definition->Objectives[i];
+				
+				if (Progress.bCompleted && !ObjDef.bIsInfinite)
+				{
+					continue;
+				}
+				
+				if (Mission.Definition->bIsSequential && i != Mission.CurrentSequenceIndex)
+				{
+					continue;
+				}
+				
+				AllActiveLocations.AppendTags(ObjDef.RelevantLocations);
+			}
+		}
+	}
+
+	OnRelevantLocationsUpdated.Broadcast(AllActiveLocations);
 }
 
 void USCMissionsComponent::StartMissionDirector(int32 MissionIndex, const USCMissionDefinition* MissionDef)

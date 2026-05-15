@@ -14,6 +14,7 @@ struct FSCObjectiveHandle;
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnMissionStateChanged, int32, MissionIndex);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FOnObjectiveStateChanged, FGameplayTag, ObjectiveTag, FSCObjectiveHandle, ObjectiveHandle);
 DECLARE_DYNAMIC_MULTICAST_DELEGATE(FOnMissionInstancesUpdated);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_OneParam(FOnRelevantLocationsUpdated, const FGameplayTagContainer&, ActiveLocations);
 
 UCLASS(ClassGroup=(Custom), Blueprintable, BlueprintType, meta=(BlueprintSpawnableComponent))
 class CROWMISSIONSYSTEM_API USCMissionsComponent : public UActorComponent
@@ -43,6 +44,9 @@ public:
 	
 	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Core")
 	FOnMissionInstancesUpdated OnMissionInstancesUpdated;
+	
+	UPROPERTY(BlueprintAssignable, Category="SC|Mission|Events")
+	FOnRelevantLocationsUpdated OnRelevantLocationsUpdated;
 	
 	/**
 	 * @param NewMission The mission definition to add.
@@ -103,6 +107,12 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Core")
 	FSCMissionInstance GetMissionInstance(const int32& MissionIndex);
 	
+	/**
+	 * @return All mission instances whose status is Active.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Core")
+	TArray<FSCMissionInstance> GetActiveMissions() const;
+	
 	/** * @param MissionIndex The index of the mission to check.
 	 * @return True if the mission at the given index is valid and tracked.
 	 */
@@ -146,6 +156,17 @@ public:
 	UFUNCTION(BlueprintCallable, BlueprintAuthorityOnly, Category="SC|Mission|Save")
 	void LoadMissionSaveData(const TArray<FSCMissionInstance>& SavedData);
 	
+	/**
+	 * Checks if the specified mission's current status matches the given status.
+	 * @param MissionIndex The index of the mission to check.
+	 * @param StatusToCheck The status to compare against.
+	 * @return True if the mission is valid and its status matches the given status.
+	 */
+	UFUNCTION(BlueprintCallable, BlueprintPure, Category="SC|Mission|Helpers", meta=(CompactNodeTitle="Status == "))
+	bool IsMissionStatusEqual(int32 MissionIndex, ESCMissionStatus StatusToCheck) const;
+	
+	UFUNCTION(BlueprintCallable, Category="SC|Mission|Internal")
+	void BroadcastActiveLocations();
 	
 	/**
 	 * @param MissionIndex 
